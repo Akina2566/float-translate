@@ -1,43 +1,48 @@
+<div align="center">
+
 # 浮译 · Float Translate
 
-选中文字或框选屏幕，译文出现在鼠标旁边的毛玻璃小浮窗里，可以继续追问。设置窗口留在后台，不占任务栏和 Dock。
+选中文字或框选屏幕，译文出现在鼠标旁边的毛玻璃小浮窗里，可以就地继续追问。
 
-| 平台 | 源码目录 | 技术栈 | 默认快捷键 |
-| --- | --- | --- | --- |
-| Windows 10/11 | `Source/`（仓库根目录） | C# + WPF，.NET Framework 4.8 | `Ctrl + Alt + T` / `Ctrl + Alt + S` |
-| macOS 12+ | `macos/` | Swift + AppKit，SPM 工程 | `⌥Q` / `⌥W` |
+<p>
+  <img src="https://img.shields.io/github/v/release/Akina2566/float-translate?style=flat-square&color=1F232C&label=release" alt="release">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS%2012%2B-1F232C?style=flat-square" alt="platform">
+  <img src="https://img.shields.io/badge/API-OpenAI%20Chat%20Completions-1F232C?style=flat-square" alt="api">
+  <img src="https://img.shields.io/badge/languages-%E7%AE%80%E4%B8%AD%20%C2%B7%20%E7%B9%81%E4%B8%AD%20%C2%B7%20English%20%C2%B7%20%E6%97%A5%E6%9C%AC%E8%AA%9E-1F232C?style=flat-square" alt="languages">
+  <img src="https://img.shields.io/badge/license-MIT-1F232C?style=flat-square" alt="license">
+  <img src="https://img.shields.io/badge/telemetry-none-1F232C?style=flat-square" alt="no telemetry">
+</p>
 
-两个版本都没有第三方依赖，也不含任何遥测：原文、译文和截图只发送给你自己配置的 API 地址。
-
-<p align="center">
+<p>
   <img src="docs/images/preview-popup.png" alt="Windows 浮窗" width="46%">
   <img src="docs/images/macos-popup.png" alt="macOS 浮窗" width="46%">
 </p>
 
+</div>
+
+---
+
+## 边翻译边提问
+
+读外文资料时，最常卡住的不是整句，而是某个专业名词、某种语法结构、或者一句话到底用了什么语气。浮译的**追问**就是为这个场景做的：译文出来后直接在浮窗里提问，回答会带上原文、译文和此前的对话上下文。
+
+- 「这个术语在这里指什么？」——解释专业名词和行业用法
+- 「为什么用虚拟语气？」——讲语法结构和写作意图
+- 「有没有更口语的说法？」——给出不同语域的替代表达
+- 「这句和上一句什么关系？」——结合上下文说明
+
+截图翻译的追问会重新附带原图，所以可以直接问「图片里这段是哪个版本的说明」这类问题。
+
 ## 功能
 
-### 翻译
+| 分类 | 内容 |
+| --- | --- |
+| **翻译** | 划词翻译（读完自动还原剪贴板）、框选截图翻译（`Esc` 取消，截图只在内存中）、多轮追问、翻译偏好、截图排版按原图逐行对齐 |
+| **浮窗** | 按文本长度自适应宽高、超长译文滚动显示、复制译文、展开原文、置顶、重试、关闭即取消请求 |
+| **设置** | 自定义 API 地址与密钥、文字模型与视觉模型、追问思考强度、快捷键录制与冲突检测、本地历史（最多 100 条，不存截图） |
+| **常驻** | Windows 托盘 / macOS 菜单栏，不占任务栏和 Dock，可选开机自启 |
 
-- **划词翻译**：在支持复制的程序里选中文字，按快捷键读取选区并翻译，翻译完成后还原剪贴板。
-- **截图翻译**：框选屏幕文字，用你配置的视觉模型翻译；`Esc` 可取消框选。截图只在内存中使用，不写入历史。
-- **多轮追问**：译文出来后就原句继续提问（语法、词义、语气、不同译法），多轮上下文一起发送；截图追问会重新附带原图。
-- **翻译偏好**：可补充自己的要求，例如「保留技术术语，表达自然简洁」。
-- **截图排版**：截图翻译按原图逐行对齐输出；发给模型的版式规则可以在设置里自定义。
-
-### 浮窗
-
-- **自适应大小**：按原文和译文长度调整宽高，长文本有更大的阅读区域，超出屏幕空间时滚动查看完整内容。
-- **手动缩放**（Windows）：拖动边缘、四角或右下角；译文返回后保留手动尺寸，点「自适应」恢复自动调整。
-- **常用操作**：复制译文、展开原文、置顶、重试、关闭；进行中的请求在关闭时取消。
-- **毛玻璃外观**：Windows 使用系统 Acrylic，macOS 使用系统材质，都跟随桌面背景。
-
-### 设置
-
-- **自定义 API**：OpenAI 兼容的 Chat Completions 接口，可设置地址、密钥、文字模型、视觉模型。
-- **追问思考强度**：跟随网关或指定 low / medium / high / max，只影响追问。
-- **自定义快捷键**：直接按下组合键录入，保存时检测占用冲突。
-- **本地历史**：最多 100 条，可关闭保存或清空；不保存截图。
-- **后台常驻**：Windows 托盘 / macOS 菜单栏；Windows 可选开机自启。
+两个版本都没有第三方依赖，也不含任何遥测：原文、译文和截图只发送给你自己配置的 API 地址。
 
 <p align="center">
   <img src="docs/images/preview-shortcuts.png" alt="Windows 设置" width="46%">
@@ -48,12 +53,9 @@
 
 ### 1 · 安装
 
-**Windows**
+**Windows** — 从 [Releases](https://github.com/Akina2566/float-translate/releases/latest) 下载 ZIP，解压到固定目录，双击 `FloatTranslate.exe`，保留旁边的 `FloatTranslate.exe.config`。
 
-1. 从 [Releases](https://github.com/Akina2566/float-translate/releases/latest) 下载 ZIP，解压到固定目录。
-2. 双击 `FloatTranslate.exe`，保留旁边的 `FloatTranslate.exe.config`。
-
-**macOS**
+**macOS** — 下载 Release 里的 `FloatTranslate-macOS.zip`，解压后把 `浮译.app` 拖进「应用程序」。或者从源码构建：
 
 ```bash
 cd macos
@@ -61,8 +63,6 @@ xcode-select --install        # 首次需要命令行工具
 ./build.sh                    # 生成 dist/浮译.app
 open "dist/浮译.app"
 ```
-
-也可以直接下载 Release 里的 `FloatTranslate-macOS.zip`，解压后把 `浮译.app` 拖进「应用程序」。
 
 首次打开如果被 Gatekeeper 拦截：右键 → 打开，或在终端执行 `xattr -dr com.apple.quarantine "浮译.app"`。
 
@@ -98,16 +98,10 @@ open "dist/浮译.app"
 | 取消框选 | `Esc` | `Esc` |
 | 设置页手动翻译 | `Ctrl + Enter` | — |
 
-浮窗出现后：
-
-- **复制译文** / **原文**：查看或复制内容
-- **追问**：输入问题后回车，多轮对话保留在浮窗里
-- **置顶**：切换是否始终在最前
-- **重试**：重新请求译文
-- **关闭**：点关闭按钮或按 `Esc`
+浮窗出现后：**复制译文**、**原文**、**追问**（回车发送，多轮对话保留在浮窗里）、**置顶**、**重试**、**关闭**（或按 `Esc`）。
 
 <p align="center">
-  <img src="docs/images/macos-capture.png" alt="macOS 截图翻译" width="46%">
+  <img src="docs/images/preview-history.png" alt="Windows 历史记录" width="46%">
   <img src="docs/images/macos-history.png" alt="macOS 历史记录" width="46%">
 </p>
 
@@ -117,14 +111,14 @@ open "dist/浮译.app"
 
 | | Windows | macOS |
 | --- | --- | --- |
+| 源码目录 | `Source/`（仓库根目录） | `macos/` |
+| 技术栈 | C# + WPF，.NET Framework 4.8 | Swift + AppKit，SPM 工程 |
 | 常驻位置 | 系统托盘 | 菜单栏 |
-| 划词 / 截图快捷键 | `Ctrl + Alt + T` / `Ctrl + Alt + S` | `⌥Q` / `⌥W` |
 | 毛玻璃 | Acrylic（Win11 22H2+），否则浅色背景 | 系统材质 |
 | 手动缩放浮窗 | 支持 | 不支持（自动调整） |
 | 配置与历史 | `%LOCALAPPDATA%\FloatTranslate` | `~/Library/Application Support/FloatTranslateMac` |
 | API Key | DPAPI 加密 | 钥匙串 |
-| 开机自启 | 支持 | 支持 |
-| 运行环境 | Windows 10/11 x64，.NET Framework 4.8 | macOS 12 及以上 |
+| 运行环境 | Windows 10/11 x64 | macOS 12 及以上 |
 
 划词依赖目标程序的复制功能；特殊控件、受保护内容和高权限窗口可尝试截图，部分受保护内容也可能无法截图。远程 API 必须使用 HTTPS，本机服务可使用 `http://localhost` 或 `http://127.0.0.1`；macOS 版另外允许 Tailscale（`*.ts.net`、100.64.0.0/10）与内网地址使用 http。
 
