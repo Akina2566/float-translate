@@ -8,12 +8,12 @@
     <Grid Margin="20,28,20,20">
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
      <StackPanel Margin="8,10,0,36">
-      <Border Width="46" Height="46" CornerRadius="13" HorizontalAlignment="Left" Background="#007AFF"><TextBlock Text="译" Foreground="White" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+      <Border Width="46" Height="46" CornerRadius="13" HorizontalAlignment="Left" Background="#1F232C"><TextBlock Text="译" Foreground="White" FontSize="26" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
       <TextBlock Text="浮译" FontSize="26" FontWeight="SemiBold" Margin="0,15,0,3"/>
       <TextBlock Text="FLOAT TRANSLATE" FontSize="10" Foreground="#8390A3"/>
      </StackPanel>
      <StackPanel Grid.Row="1" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-      <Button x:Name="NavTranslate" Style="{DynamicResource NavButton}" Content="⇄    翻译" Background="#DCE8FA" Foreground="#006CE5"/>
+      <Button x:Name="NavTranslate" Style="{DynamicResource NavButton}" Content="⇄    翻译" Background="#E3E6EB" Foreground="#1F232C"/>
       <Button x:Name="NavHistory" Style="{DynamicResource NavButton}" Content="◷    最近翻译"/>
       <Button x:Name="NavSettings" Style="{DynamicResource NavButton}" Content="⚙    设置"/>
      </StackPanel>
@@ -53,13 +53,13 @@
         <Grid Grid.Row="2" Margin="0,16,0,0"><TextBlock x:Name="CharacterCount" Text="0 字" FontSize="11" Foreground="#A0A9B6" VerticalAlignment="Center"/><TextBlock Text="Ctrl + Enter 翻译" FontSize="11" Foreground="#A0A9B6" HorizontalAlignment="Right" VerticalAlignment="Center"/></Grid>
        </Grid>
       </Border>
-      <Border Grid.Column="2" Background="{DynamicResource ResultBrush}" BorderBrush="#C5DAE8FC" BorderThickness="1" CornerRadius="15" Padding="18">
+      <Border Grid.Column="2" Background="{DynamicResource ResultBrush}" BorderBrush="#C5E3E6EB" BorderThickness="1" CornerRadius="15" Padding="18">
        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <Grid Margin="0,0,0,12"><TextBlock Text="译文" FontSize="12" Foreground="#6C8BB7"/><Button x:Name="CopyResult" Content="复制" HorizontalAlignment="Right" Padding="0" Background="Transparent" Foreground="#007AFF" FontSize="12" IsEnabled="False"/></Grid>
+        <Grid Margin="0,0,0,12"><TextBlock Text="译文" FontSize="12" Foreground="#6C7686"/><Button x:Name="CopyResult" Content="复制" HorizontalAlignment="Right" Padding="0" Background="Transparent" Foreground="#1F232C" FontSize="12" IsEnabled="False"/></Grid>
         <Grid Grid.Row="1"><TextBox x:Name="ResultText" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" Padding="0" FontSize="17" Background="Transparent"/>
-         <StackPanel x:Name="ResultPlaceholder" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="文 ⇄ A" FontSize="30" Foreground="#A6C6F3" HorizontalAlignment="Center"/><TextBlock Text="译文会出现在这里" FontSize="13" Foreground="#8DA5C6" Margin="0,14,0,0"/></StackPanel>
+         <StackPanel x:Name="ResultPlaceholder" HorizontalAlignment="Center" VerticalAlignment="Center"><TextBlock Text="文 ⇄ A" FontSize="30" Foreground="#C3CAD6" HorizontalAlignment="Center"/><TextBlock Text="译文会出现在这里" FontSize="13" Foreground="#8A94A3" Margin="0,14,0,0"/></StackPanel>
         </Grid>
-        <StackPanel Grid.Row="2" Margin="0,16,0,0"><ProgressBar x:Name="MainProgress" Height="3" IsIndeterminate="True" Visibility="Collapsed" Foreground="#007AFF" Background="#DAE8FC"/><TextBlock x:Name="ResultMeta" Text="由你配置的大模型提供翻译" FontSize="11" Foreground="#8DA5C6" Margin="0,8,0,0"/></StackPanel>
+        <StackPanel Grid.Row="2" Margin="0,16,0,0"><ProgressBar x:Name="MainProgress" Height="3" IsIndeterminate="True" Visibility="Collapsed" Foreground="#1F232C" Background="#E3E6EB"/><TextBlock x:Name="ResultMeta" Text="由你配置的大模型提供翻译" FontSize="11" Foreground="#8A94A3" Margin="0,8,0,0"/></StackPanel>
        </Grid>
       </Border>
      </Grid>
@@ -98,8 +98,12 @@
           <StackPanel><TextBlock Text="文字模型" FontSize="12" Margin="0,0,0,7"/><TextBox x:Name="TextModel"/><TextBlock Text="填写服务商提供的模型 ID" Style="{DynamicResource MutedText}" Margin="0,6,0,0"/></StackPanel>
           <StackPanel Grid.Column="2"><TextBlock Text="视觉模型（用于框选翻译）" FontSize="12" Margin="0,0,0,7"/><TextBox x:Name="VisionModel"/><TextBlock Text="留空时使用文字模型；必须支持图片输入" Style="{DynamicResource MutedText}" Margin="0,6,0,0"/></StackPanel>
          </Grid>
+         <TextBlock Text="追问思考强度" FontSize="12" Margin="0,18,0,7"/><ComboBox x:Name="FollowUpReasoning" HorizontalAlignment="Left" Width="320"/>
+         <TextBlock Text="只影响浮窗里的追问；跟随网关时由服务端决定。服务商不支持所选档位时会返回错误。" Style="{DynamicResource MutedText}" Margin="0,6,0,0"/>
          <TextBlock Text="翻译偏好（可选）" FontSize="12" Margin="0,18,0,7"/><TextBox x:Name="TranslationPrompt" AcceptsReturn="True" Height="72" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
          <TextBlock Text="例如：保留技术术语，表达自然简洁，不添加解释。" Style="{DynamicResource MutedText}" Margin="0,6,0,0"/>
+         <TextBlock Text="截图排版要求" FontSize="12" Margin="0,18,0,7"/><TextBox x:Name="CapturePrompt" AcceptsReturn="True" Height="96" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+         <TextBlock Text="框选翻译时随图片一起发给模型的要求。留空则使用默认的逐行对齐规则。" Style="{DynamicResource MutedText}" Margin="0,6,0,0"/>
         </StackPanel>
        </Border>
        <Border Background="{DynamicResource CardBrush}" BorderBrush="#C5E3E8F0" BorderThickness="1" CornerRadius="14" Padding="22" Margin="0,0,0,16">
@@ -107,10 +111,10 @@
          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
           <StackPanel><TextBlock Text="选中文字翻译" FontSize="12" Margin="0,0,0,7"/><TextBox x:Name="SelectionShortcut" IsReadOnly="True"/></StackPanel>
           <StackPanel Grid.Column="2"><TextBlock Text="框选截图翻译" FontSize="12" Margin="0,0,0,7"/><TextBox x:Name="CaptureShortcut" IsReadOnly="True"/></StackPanel>
-         </Grid><Button x:Name="ResetShortcuts" Content="恢复默认快捷键" HorizontalAlignment="Left" Padding="0" Background="Transparent" Foreground="#007AFF" Margin="0,15,0,0"/>
+         </Grid><Button x:Name="ResetShortcuts" Content="恢复默认快捷键" HorizontalAlignment="Left" Padding="0" Background="Transparent" Foreground="#1F232C" Margin="0,15,0,0"/>
         </StackPanel>
        </Border>
-       <Border Background="{DynamicResource CardBrush}" BorderBrush="#C5E3E8F0" BorderThickness="1" CornerRadius="14" Padding="22" Margin="0,0,0,16"><StackPanel><TextBlock Text="外观" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/><CheckBox x:Name="GlassEnabled" Content="启用毛玻璃效果"/><Grid Margin="0,10,0,8"><TextBlock Text="毛玻璃透明度" FontSize="12"/><TextBlock Text="{Binding Value, ElementName=GlassTransparency, StringFormat={}{0:0}%}" HorizontalAlignment="Right" FontSize="12" Foreground="#007AFF"/></Grid><Slider x:Name="GlassTransparency" Minimum="15" Maximum="70" Value="45" TickFrequency="5" IsSnapToTickEnabled="True" AutoToolTipPlacement="BottomRight"/><TextBlock Text="拖动即可预览。文字与按钮保持清晰，只有背景变得通透。" Style="{DynamicResource MutedText}" Margin="0,10,0,0"/><TextBlock x:Name="GlassSupportHint" Text="Windows 11 22H2 及以上使用系统毛玻璃；其他版本自动使用浅色背景。" Style="{DynamicResource MutedText}" Margin="0,7,0,0"/></StackPanel></Border>
+       <Border Background="{DynamicResource CardBrush}" BorderBrush="#C5E3E8F0" BorderThickness="1" CornerRadius="14" Padding="22" Margin="0,0,0,16"><StackPanel><TextBlock Text="外观" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/><CheckBox x:Name="GlassEnabled" Content="启用毛玻璃效果"/><Grid Margin="0,10,0,8"><TextBlock Text="毛玻璃透明度" FontSize="12"/><TextBlock Text="{Binding Value, ElementName=GlassTransparency, StringFormat={}{0:0}%}" HorizontalAlignment="Right" FontSize="12" Foreground="#1F232C"/></Grid><Slider x:Name="GlassTransparency" Minimum="15" Maximum="70" Value="45" TickFrequency="5" IsSnapToTickEnabled="True" AutoToolTipPlacement="BottomRight"/><TextBlock Text="拖动即可预览。文字与按钮保持清晰，只有背景变得通透。" Style="{DynamicResource MutedText}" Margin="0,10,0,0"/><TextBlock x:Name="GlassSupportHint" Text="Windows 11 22H2 及以上使用系统毛玻璃；其他版本自动使用浅色背景。" Style="{DynamicResource MutedText}" Margin="0,7,0,0"/></StackPanel></Border>
        <Border Background="{DynamicResource CardBrush}" BorderBrush="#C5E3E8F0" BorderThickness="1" CornerRadius="14" Padding="22" Margin="0,0,0,16"><StackPanel><TextBlock Text="日常使用" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/><CheckBox x:Name="KeepHistory" Content="保存最近 100 条翻译记录（不保存截图）"/><CheckBox x:Name="StartWithWindows" Content="登录 Windows 时自动启动并隐藏到托盘"/><TextBlock Text="关闭主窗口后继续在托盘运行。退出请右键点击托盘图标。" Style="{DynamicResource MutedText}" Margin="0,7,0,0"/><TextBlock Text="选词翻译适用于支持复制的程序；受保护内容可尝试框选。截图与文字仅发送至你填写的 API 服务。" Style="{DynamicResource MutedText}" Margin="0,8,0,0"/></StackPanel></Border>
       </StackPanel>
      </ScrollViewer>

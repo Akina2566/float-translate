@@ -34,3 +34,6 @@ unused-preview-data/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Swift Package Manager
+.build/

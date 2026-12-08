@@ -10,11 +10,16 @@ namespace FloatTranslate
 {
     public sealed class Settings
     {
+        /// Layout rules sent with every screenshot translation; editable in the settings.
+        public const string DefaultCapturePrompt = "Mirror the original layout exactly: follow the reading order (top to bottom, left to right), and produce exactly one output line for every line of text in the screenshot, in the same order. Never merge two original lines into one, never split one original line into several, and keep a blank line only where the screenshot has one. Keep short labels with their values on the same line. Do not reorder, summarise, or add commentary. Skip regions without legible text. If nothing is legible, say that no legible text was found.";
+
         public string Endpoint { get; set; }
         public string EncryptedKey { get; set; }
         public string Model { get; set; }
         public string VisionModel { get; set; }
+        public string FollowUpReasoning { get; set; }
         public string Prompt { get; set; }
+        public string CapturePrompt { get; set; }
         public string SelectionShortcut { get; set; }
         public string CaptureShortcut { get; set; }
         public string SourceLanguage { get; set; }
@@ -28,7 +33,7 @@ namespace FloatTranslate
         public Settings()
         {
             Endpoint = "https://api.openai.com/v1"; ApiKey = ""; EncryptedKey = "";
-            Model = ""; VisionModel = ""; Prompt = "";
+            Model = ""; VisionModel = ""; FollowUpReasoning = ""; Prompt = "";
             SelectionShortcut = "Ctrl + Alt + T"; CaptureShortcut = "Ctrl + Alt + S";
             SourceLanguage = "自动检测"; TargetLanguage = "简体中文"; KeepHistory = true; GlassEffect = true; GlassTransparency = 45;
         }
@@ -51,6 +56,11 @@ namespace FloatTranslate
         public string Target { get; set; }
         public string Model { get; set; }
         public DateTime Time { get; set; }
+    }
+    public sealed class ChatTurn
+    {
+        public string Question { get; set; }
+        public string Answer { get; set; }
     }
     public sealed class Store
     {

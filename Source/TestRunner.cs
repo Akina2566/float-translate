@@ -115,6 +115,44 @@ namespace FloatTranslate
                 });
                 Assert(result == "屏幕译文", "Image result parse");
             });
+            Check("Follow-up question carries source, translation and prior turns", delegate
+            {
+                var history = new List<ChatTurn> { new ChatTurn { Question = "Q1", Answer = "A1" } };
+                string result = MockAsk("Original 原文", "译文", null, history, "为什么？", "low", delegate(Dictionary<string, object> payload)
+                {
+                    Assert((string)payload["model"] == "text-model", "Text follow-up used the wrong model");
+                    Assert((string)payload["reasoning_effort"] == "low", "Follow-up reasoning effort not applied");
+                    var messages = (IList)payload["messages"];
+                    Assert(messages.Count == 6, "Unexpected text follow-up message count");
+                    var system = (string)((Dictionary<string, object>)messages[0])["content"];
+                    Assert(system.Contains("translation tutor"), "Tutor prompt missing");
+                    var source = (string)((Dictionary<string, object>)messages[1])["content"];
+                    Assert(source.Contains("Original 原文"), "Source text missing");
+                    Assert((string)((Dictionary<string, object>)messages[2])["content"] == "译文", "Translation context missing");
+                    Assert((string)((Dictionary<string, object>)messages[3])["content"] == "Q1", "Prior question missing");
+                    Assert((string)((Dictionary<string, object>)messages[4])["content"] == "A1", "Prior answer missing");
+                    Assert((string)((Dictionary<string, object>)messages[5])["content"] == "为什么？", "New question missing");
+                });
+                Assert(result == "解释。", "Follow-up answer parse failed");
+            });
+            Check("Screenshot follow-up reuses image and vision model", delegate
+            {
+                byte[] png;
+                using (var bitmap = new Bitmap(2, 2)) using (var stream = new MemoryStream()) { bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png); png = stream.ToArray(); }
+                string result = MockAsk("[截图翻译]", "屏幕译文", png, null, "这句话什么意思？", null, delegate(Dictionary<string, object> payload)
+                {
+                    Assert((string)payload["model"] == "vision-model", "Screenshot follow-up used the wrong model");
+                    Assert(!payload.ContainsKey("reasoning_effort"), "Empty reasoning effort must follow the gateway");
+                    var messages = (IList)payload["messages"];
+                    Assert(messages.Count == 4, "Unexpected screenshot follow-up message count");
+                    var content = (IList)((Dictionary<string, object>)messages[1])["content"];
+                    var image = (Dictionary<string, object>)content[1];
+                    var url = (Dictionary<string, object>)image["image_url"];
+                    Assert((string)url["url"] == "data:image/png;base64," + Convert.ToBase64String(png), "Follow-up image changed");
+                    Assert((string)((Dictionary<string, object>)messages[2])["content"] == "屏幕译文", "Translation context missing");
+                });
+                Assert(result == "解释。", "Screenshot follow-up parse failed");
+            });
             Check("Structured text content response", delegate
             {
                 Assert(MockCall("hello", null, 200, "{\"choices\":[{\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"你\"},{\"type\":\"text\",\"text\":\"好\"}]}}]}", null) == "你好", "Segmented content parse");
@@ -187,8 +225,10 @@ namespace FloatTranslate
                     Assert(((System.Windows.Controls.Grid)window.FindName("SettingsPage")).Visibility == System.Windows.Visibility.Visible, "Settings navigation failed");
                     ((System.Windows.Controls.TextBox)window.FindName("TextModel")).Text = "ui-text-model";
                     ((System.Windows.Controls.TextBox)window.FindName("VisionModel")).Text = "ui-vision-model";
+                    ((System.Windows.Controls.ComboBox)window.FindName("FollowUpReasoning")).SelectedItem = "高（high）";
                     ((System.Windows.Controls.Button)window.FindName("SaveSettings")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
                     Assert(store.Current.Model == "ui-text-model", "Save button did not persist settings");
+                    Assert(store.Current.FollowUpReasoning == "high", "Follow-up reasoning was not saved");
                     lines.Add("PASS  Actual WPF settings navigation, Save button, disk persistence and hotkey registration");
                     ((System.Windows.Controls.Slider)window.FindName("GlassTransparency")).Value = 60;
                     ((System.Windows.Controls.Button)window.FindName("SaveSettings")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
@@ -273,6 +313,58 @@ namespace FloatTranslate
                         lines.Add("PASS  Manual size survives new text; the adaptive-size button restores automatic dimensions");
                         reading.Close();
                     }
+                    var overlay = new ScreenshotWindow { Opacity = 0, ShowActivated = false };
+                    overlay.Show(); overlay.UpdateLayout();
+                    Assert(overlay.IsVisible, "Screenshot overlay did not open");
+                    typeof(ScreenshotWindow).GetMethod("FadeOutAndClose", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(overlay, new object[] { true });
+                    Task settled = await Task.WhenAny(overlay.Result, Task.Delay(3000));
+                    Assert(settled == overlay.Result && overlay.Result.Result, "Overlay fade did not settle as confirmed");
+                    lines.Add("PASS  Screenshot overlay fades out and resolves the capture asynchronously");
+                    var askListener = new TcpListener(IPAddress.Loopback, 0); askListener.Start(); int askPort = ((IPEndPoint)askListener.LocalEndpoint).Port;
+                    var askServer = Task.Run(async delegate
+                    {
+                        for (int i = 0; i < 2; i++)
+                        {
+                            using (TcpClient connection = await askListener.AcceptTcpClientAsync())
+                            {
+                                var stream = connection.GetStream(); Request request = ReadRequest(stream); var payload = Parse(request.Body);
+                                Assert((string)payload["model"] == "ui-text-model", "Follow-up did not use the text model");
+                                Assert((string)payload["reasoning_effort"] == "high", "Follow-up reasoning effort missing");
+                                var messages = (IList)payload["messages"];
+                                if (i == 1)
+                                {
+                                    string all = "";
+                                    foreach (Dictionary<string, object> message in messages) all += Convert.ToString(message["content"]) + "\n";
+                                    Assert(all.Contains("第一问") && all.Contains("第一答"), "Follow-up history was not sent");
+                                }
+                                string value = i == 0 ? "第一答" : "第二答";
+                                string response = new JavaScriptSerializer().Serialize(new { choices = new[] { new { message = new { content = value } } } });
+                                byte[] body = Encoding.UTF8.GetBytes(response);
+                                byte[] headers = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " + body.Length + "\r\n\r\n");
+                                await stream.WriteAsync(headers, 0, headers.Length); await stream.WriteAsync(body, 0, body.Length);
+                            }
+                        }
+                    });
+                    var chatSettings = store.Current.Copy(); chatSettings.Endpoint = "http://127.0.0.1:" + askPort + "/v1";
+                    using (var chatClient = new ApiClient())
+                    {
+                        var chat = new PopupWindow(chatSettings, "Hello", null, chatClient, delegate { }); chat.Opacity = 0;
+                        chat.Show(); chat.PreviewResult("你好");
+                        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                        var toggle = (System.Windows.Controls.Button)typeof(PopupWindow).GetField("askToggle", priv).GetValue(chat);
+                        Assert(toggle.Visibility == System.Windows.Visibility.Visible, "Ask button is hidden after translation");
+                        typeof(PopupWindow).GetMethod("ToggleAsk", priv).Invoke(chat, null);
+                        var askBox = (System.Windows.Controls.TextBox)typeof(PopupWindow).GetField("askInput", priv).GetValue(chat);
+                        var askMethod = typeof(PopupWindow).GetMethod("SendQuestion", priv);
+                        askBox.Text = "第一问"; await (Task)askMethod.Invoke(chat, null);
+                        var askPanelTurns = (System.Windows.Controls.StackPanel)typeof(PopupWindow).GetField("askTurns", priv).GetValue(chat);
+                        Assert(askPanelTurns.Children.Count == 1, "First follow-up answer missing");
+                        askBox.Text = "第二问"; await (Task)askMethod.Invoke(chat, null);
+                        Assert(askPanelTurns.Children.Count == 2, "Second follow-up answer missing");
+                        chat.Close();
+                    }
+                    await askServer; askListener.Stop();
+                    lines.Add("PASS  Popup follow-up conversation keeps context across two turns");
                     window.Hide(); store.Current.Model = "";
                     var method = typeof(DesktopController).GetMethod("GlobalTranslate", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                     await (Task)method.Invoke(controller, new object[] { false });
@@ -283,7 +375,7 @@ namespace FloatTranslate
                     controller.Quit();
                 }
                 await server;
-                lines.Add("\n13 UI workflow checks passed. No real API credentials or third-party services used.");
+                lines.Add("\n15 UI workflow checks passed. No real API credentials or third-party services used.");
                 File.WriteAllLines(path, lines, new UTF8Encoding(false)); return 0;
             }
             catch (Exception error) { lines.Add("FAIL  " + error.ToString()); File.WriteAllLines(path, lines, new UTF8Encoding(false)); return 1; }
@@ -322,6 +414,27 @@ namespace FloatTranslate
             {
                 using (var client = new ApiClient())
                     return client.TranslateAsync(new Settings { Endpoint = "http://127.0.0.1:" + port + "/v1", Model = "text-model", VisionModel = "vision-model", ApiKey = "mock-test-key" }, text, image, CancellationToken.None).GetAwaiter().GetResult();
+            }
+            finally { server.GetAwaiter().GetResult(); listener.Stop(); }
+        }
+        private static string MockAsk(string original, string translation, byte[] image, IList<ChatTurn> history, string question, string reasoning, Action<Dictionary<string, object>> inspect)
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0); listener.Start(); int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            var server = Task.Run(async delegate
+            {
+                using (TcpClient connection = await listener.AcceptTcpClientAsync())
+                {
+                    var stream = connection.GetStream(); Request request = ReadRequest(stream); var payload = Parse(request.Body); if (inspect != null) inspect(payload);
+                    string response = new JavaScriptSerializer().Serialize(new { choices = new[] { new { message = new { content = "解释。" } } } });
+                    byte[] body = Encoding.UTF8.GetBytes(response);
+                    byte[] headers = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " + body.Length + "\r\n\r\n");
+                    await stream.WriteAsync(headers, 0, headers.Length); await stream.WriteAsync(body, 0, body.Length);
+                }
+            });
+            try
+            {
+                using (var client = new ApiClient())
+                    return client.AskAsync(new Settings { Endpoint = "http://127.0.0.1:" + port + "/v1", Model = "text-model", VisionModel = "vision-model", ApiKey = "mock-test-key", FollowUpReasoning = reasoning }, original, translation, image, history, question, CancellationToken.None).GetAwaiter().GetResult();
             }
             finally { server.GetAwaiter().GetResult(); listener.Stop(); }
         }

@@ -135,7 +135,11 @@ namespace FloatTranslate
             Settings config = store.Current;
             F<TextBox>("ApiEndpoint").Text = config.Endpoint; F<PasswordBox>("ApiKey").Password = config.ApiKey;
             F<TextBox>("TextModel").Text = config.Model; F<TextBox>("VisionModel").Text = config.VisionModel;
+            var reasoning = F<ComboBox>("FollowUpReasoning");
+            if (reasoning.Items.Count == 0) { reasoning.Items.Add("跟随网关（默认）"); reasoning.Items.Add("低（low）"); reasoning.Items.Add("中（medium）"); reasoning.Items.Add("高（high）"); reasoning.Items.Add("最高（max）"); }
+            reasoning.SelectedItem = ReasoningLabel(config.FollowUpReasoning);
             F<TextBox>("TranslationPrompt").Text = config.Prompt;
+            F<TextBox>("CapturePrompt").Text = string.IsNullOrEmpty(config.CapturePrompt) ? Settings.DefaultCapturePrompt : config.CapturePrompt;
             F<TextBox>("SelectionShortcut").Text = config.SelectionShortcut; F<TextBox>("CaptureShortcut").Text = config.CaptureShortcut;
             F<CheckBox>("KeepHistory").IsChecked = config.KeepHistory; F<CheckBox>("StartWithWindows").IsChecked = config.StartWithWindows;
             F<CheckBox>("GlassEnabled").IsChecked = config.GlassEffect; F<Slider>("GlassTransparency").Value = config.GlassTransparency;
@@ -155,11 +159,32 @@ namespace FloatTranslate
             F<Slider>("GlassTransparency").IsEnabled = config.GlassEffect;
             F<TextBlock>("GlassSupportHint").Text = !config.GlassEffect ? "毛玻璃已关闭，正在使用浅色背景。" : acrylic ? "系统毛玻璃已启用，主窗口与小浮窗同步使用。" : "Windows 11 22H2 及以上支持系统毛玻璃；当前使用浅色背景。";
         }
+        private static string ReasoningLabel(string value)
+        {
+            switch ((value ?? "").Trim().ToLowerInvariant())
+            {
+                case "low": return "低（low）";
+                case "medium": return "中（medium）";
+                case "high": return "高（high）";
+                case "max": return "最高（max）";
+                default: return "跟随网关（默认）";
+            }
+        }
+        private static string ReasoningValue(string label)
+        {
+            if (label == "低（low）") return "low";
+            if (label == "中（medium）") return "medium";
+            if (label == "高（high）") return "high";
+            if (label == "最高（max）") return "max";
+            return "";
+        }
         private Settings ReadEditor()
         {
             var config = store.Current.Copy();
             config.Endpoint = F<TextBox>("ApiEndpoint").Text.Trim(); config.ApiKey = F<CheckBox>("RevealKey").IsChecked == true ? F<TextBox>("ApiKeyVisible").Text.Trim() : F<PasswordBox>("ApiKey").Password.Trim();
-            config.Model = F<TextBox>("TextModel").Text.Trim(); config.VisionModel = F<TextBox>("VisionModel").Text.Trim(); config.Prompt = F<TextBox>("TranslationPrompt").Text.Trim();
+            config.Model = F<TextBox>("TextModel").Text.Trim(); config.VisionModel = F<TextBox>("VisionModel").Text.Trim();
+            config.FollowUpReasoning = ReasoningValue(Convert.ToString(F<ComboBox>("FollowUpReasoning").SelectedItem)); config.Prompt = F<TextBox>("TranslationPrompt").Text.Trim();
+            config.CapturePrompt = F<TextBox>("CapturePrompt").Text.Trim();
             config.SelectionShortcut = F<TextBox>("SelectionShortcut").Text; config.CaptureShortcut = F<TextBox>("CaptureShortcut").Text;
             config.KeepHistory = F<CheckBox>("KeepHistory").IsChecked == true; config.StartWithWindows = F<CheckBox>("StartWithWindows").IsChecked == true;
             config.GlassEffect = F<CheckBox>("GlassEnabled").IsChecked == true; config.GlassTransparency = F<Slider>("GlassTransparency").Value;
@@ -242,32 +267,54 @@ namespace FloatTranslate
             selecting = true;
             try
             {
-                string text; byte[] screenshot = null;
                 if (capture)
                 {
                     bool visible = Window.IsVisible && Window.WindowState != WindowState.Minimized;
-                    Window.Hide(); if (popup != null) popup.Hide();
+                    PopupWindow previous = popup;
+                    Window.Hide(); if (previous != null) previous.Hide();
                     await Task.Delay(180);
-                    var selector = new ScreenshotWindow(); bool? result = selector.ShowDialog();
-                    if (result != true) { if (visible) ShowMain(); if (popup != null) popup.Show(); return; }
-                    screenshot = selector.ImageBytes; text = "[截图翻译]";
+                    var selector = new ScreenshotWindow();
+                    PopupWindow next = null;
+                    selector.Selected += delegate
+                    {
+                        if (previous != null) { previous.Close(); previous = null; }
+                        next = BuildPopup("[截图翻译]", selector.ImageBytes);
+                        // Start the request while the dim layer fades; the popup is shown after it closes.
+                        Task translation = next.Translate();
+                    };
+                    selector.Show();
+                    bool confirmed = await selector.Result;
+                    if (!confirmed || next == null)
+                    {
+                        if (next != null) next.Close();
+                        if (visible) ShowMain();
+                        if (previous != null) previous.Show();
+                        return;
+                    }
+                    popup = next; next.Show();
                 }
                 else
                 {
-                    text = await SelectionReader.ReadAsync();
+                    string text = await SelectionReader.ReadAsync();
                     if (text.Length > 60000) throw new Exception("选中文字超过 60,000 字，请缩小选区。");
+                    if (popup != null) popup.Close();
+                    popup = BuildPopup(text, null); popup.Show(); Task translation = popup.Translate();
+                    // Translate handles and reports all request errors inside the floating window.
                 }
-                if (popup != null) popup.Close();
-                popup = new PopupWindow(store.Current, text, screenshot, api, ShowSettings); PopupWindow current = popup;
-                popup.Completed += Remember; popup.Closed += delegate { if (popup == current) popup = null; };
-                popup.Show(); Task translation = popup.Translate();
-                // Translate handles and reports all request errors inside the floating window.
             }
             catch (Exception error)
             {
                 ShowNotice(error.Message);
             }
             finally { selecting = false; }
+        }
+        private PopupWindow BuildPopup(string text, byte[] screenshot)
+        {
+            PopupWindow next = new PopupWindow(store.Current, text, screenshot, api, ShowSettings);
+            PopupWindow current = next;
+            next.Completed += Remember;
+            next.Closed += delegate { if (popup == current) popup = null; };
+            return next;
         }
         private void ShowNotice(string message)
         {
@@ -355,6 +402,7 @@ namespace FloatTranslate
             using (var tempApi = new ApiClient())
             {
                 var floating = new PopupWindow(new Settings(), "Good design is as little design as possible.", null, tempApi, delegate { }); floating.PreviewResult("好的设计，是尽可能少的设计。");
+                floating.PreviewFollowUp("这里为什么用 as little ... as possible？", "这是一个比较结构，表示“尽可能少”。as little as possible 整体作表语，语气比 the least 更自然，也更符合原句克制的表达。");
                 RenderElement((FrameworkElement)floating.Content, (int)floating.Width, (int)floating.Height, Path.Combine(directory, "preview-popup.png"));
                 var passage = new System.Text.StringBuilder();
                 passage.Append("当语言不再成为障碍，阅读就能回到内容本身。\n\n");

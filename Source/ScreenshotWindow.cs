@@ -1,10 +1,12 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Drawing = System.Drawing;
@@ -20,9 +22,13 @@ namespace FloatTranslate
         private readonly Rectangle[] shades = new Rectangle[4];
         private readonly Rectangle selection;
         private readonly TextBlock dimensions;
+        private readonly Border hint;
+        private readonly TaskCompletionSource<bool> completion = new TaskCompletionSource<bool>();
         private Point start;
-        private bool dragging;
+        private bool dragging, closing;
         public byte[] ImageBytes { get; private set; }
+        public event Action Selected;
+        public Task<bool> Result { get { return completion.Task; } }
         public ScreenshotWindow()
         {
             desktop = Forms.SystemInformation.VirtualScreen;
@@ -39,26 +45,45 @@ namespace FloatTranslate
             for (int i = 0; i < 4; i++) { shades[i] = new Rectangle { Fill = new SolidColorBrush(Color.FromArgb(130, 10, 20, 38)), IsHitTestVisible = false }; surface.Children.Add(shades[i]); }
             selection = new Rectangle { Stroke = new SolidColorBrush(Color.FromRgb(70, 160, 255)), StrokeThickness = 2, IsHitTestVisible = false, Visibility = Visibility.Collapsed }; surface.Children.Add(selection);
             dimensions = new TextBlock { Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromArgb(230, 22, 34, 52)), Padding = new Thickness(8, 4, 8, 4), IsHitTestVisible = false, Visibility = Visibility.Collapsed }; surface.Children.Add(dimensions);
-            var hint = new Border { Background = new SolidColorBrush(Color.FromArgb(235, 22, 34, 52)), CornerRadius = new CornerRadius(13), Padding = new Thickness(22, 12, 22, 12), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 48), IsHitTestVisible = false };
+            hint = new Border { Background = new SolidColorBrush(Color.FromArgb(235, 22, 34, 52)), CornerRadius = new CornerRadius(13), Padding = new Thickness(22, 12, 22, 12), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 48), IsHitTestVisible = false };
             hint.Child = new TextBlock { Text = "拖动框选需要翻译的文字    ·    Esc 取消", Foreground = Brushes.White, FontSize = 15 }; grid.Children.Add(hint);
             SourceInitialized += delegate { Native.SetWindowPos(new WindowInteropHelper(this).Handle, new IntPtr(-1), desktop.Left, desktop.Top, desktop.Width, desktop.Height, 0x0040); };
             Loaded += delegate { Native.SetWindowPos(new WindowInteropHelper(this).Handle, new IntPtr(-1), desktop.Left, desktop.Top, desktop.Width, desktop.Height, 0x0040); Focus(); RenderSelection(new Rect(0, 0, 0, 0)); };
             SizeChanged += delegate { if (!dragging) RenderSelection(new Rect(0, 0, 0, 0)); };
-            KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) { DialogResult = false; e.Handled = true; } };
-            surface.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) { start = e.GetPosition(surface); dragging = true; surface.CaptureMouse(); selection.Visibility = Visibility.Visible; dimensions.Visibility = Visibility.Visible; RenderSelection(new Rect(start, start)); };
-            surface.MouseMove += delegate(object sender, MouseEventArgs e) { if (dragging) RenderSelection(Normalized(e.GetPosition(surface))); };
+            KeyDown += delegate(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) { e.Handled = true; FadeOutAndClose(false); } };
+            surface.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) { if (closing) return; start = e.GetPosition(surface); dragging = true; surface.CaptureMouse(); selection.Visibility = Visibility.Visible; dimensions.Visibility = Visibility.Visible; RenderSelection(new Rect(start, start)); };
+            surface.MouseMove += delegate(object sender, MouseEventArgs e) { if (dragging && !closing) RenderSelection(Normalized(e.GetPosition(surface))); };
             surface.MouseLeftButtonUp += delegate(object sender, MouseButtonEventArgs e)
             {
                 if (!dragging) return;
                 dragging = false; surface.ReleaseMouseCapture();
                 Rect area = Normalized(e.GetPosition(surface));
                 Drawing.Rectangle pixels = MapToPixels(area, surface.ActualWidth, surface.ActualHeight, desktop.Width, desktop.Height);
-                if (pixels.Width < 8 || pixels.Height < 8) { DialogResult = false; return; }
+                if (pixels.Width < 8 || pixels.Height < 8) { FadeOutAndClose(false); return; }
                 using (Drawing.Bitmap crop = screenshot.Clone(pixels, Drawing.Imaging.PixelFormat.Format32bppArgb))
                 using (var stream = new MemoryStream()) { crop.Save(stream, Drawing.Imaging.ImageFormat.Png); ImageBytes = stream.ToArray(); }
-                DialogResult = true;
+                if (Selected != null) Selected();
+                FadeOutAndClose(true);
             };
+            Closing += delegate { if (!completion.Task.IsCompleted) completion.TrySetResult(false); };
             Closed += delegate { screenshot.Dispose(); };
+        }
+        private void FadeOutAndClose(bool confirmed)
+        {
+            if (closing) return;
+            closing = true;
+            var duration = new Duration(TimeSpan.FromMilliseconds(120));
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var fade = new DoubleAnimation(0, duration) { EasingFunction = ease };
+            fade.Completed += delegate { Complete(confirmed); };
+            surface.BeginAnimation(OpacityProperty, fade);
+            hint.BeginAnimation(OpacityProperty, new DoubleAnimation(0, duration) { EasingFunction = ease });
+        }
+        private void Complete(bool confirmed)
+        {
+            if (completion.Task.IsCompleted) return;
+            completion.TrySetResult(confirmed);
+            Close();
         }
         private Rect Normalized(Point end)
         {
